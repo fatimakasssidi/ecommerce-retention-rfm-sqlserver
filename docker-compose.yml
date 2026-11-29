@@ -13,6 +13,7 @@ services:
     volumes:
       - sqlserver_data:/var/opt/mssql
       - ./data/raw:/data/raw:ro
+      - backup_data:/var/opt/mssql/backup
     healthcheck:
       test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" || exit 1"]
       interval: 10s
@@ -22,3 +23,4 @@ services:
 
 volumes:
   sqlserver_data:
+  backup_data:

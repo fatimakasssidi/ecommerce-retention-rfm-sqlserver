@@ -112,43 +112,63 @@ CREATE TABLE gold.customer_segment_snapshot
 GO
 
 CREATE OR ALTER PROCEDURE gold.apply_customer_segment_scd2
+    @snapshot_date date
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     BEGIN TRANSACTION;
 
-    -- 1. Customers whose latest snapshot differs from their current version
-    ;WITH latest AS
-    (
-        SELECT customer_id, snapshot_date, rfm_segment,
-               ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY snapshot_date DESC) AS rn
-        FROM gold.customer_segment_snapshot
-    )
-    SELECT c.customer_key, l.customer_id, l.snapshot_date, l.rfm_segment
+    -- customers whose segment on this date differs from their current version
+    SELECT s.customer_id, s.rfm_segment, c.customer_key
     INTO #changed
-    FROM latest AS l
+    FROM gold.customer_segment_snapshot AS s
     INNER JOIN gold.dim_customer AS c
-            ON c.customer_id = l.customer_id AND c.dwh_is_current = 1
-    WHERE l.rn = 1 AND c.rfm_segment <> l.rfm_segment;
+            ON c.customer_id = s.customer_id AND c.dwh_is_current = 1
+    WHERE s.snapshot_date = @snapshot_date
+      AND c.rfm_segment <> s.rfm_segment;
 
-    -- 2. Close the current version of each changed customer
+    -- close the current version the day before
     UPDATE c
-    SET c.dwh_valid_to = DATEADD(day, -1, ch.snapshot_date),
-        c.dwh_is_current = 0
+    SET c.dwh_valid_to = DATEADD(day, -1, @snapshot_date), c.dwh_is_current = 0
     FROM gold.dim_customer AS c
     INNER JOIN #changed AS ch ON ch.customer_key = c.customer_key;
 
-    -- 3. Open the new version (valid from the snapshot date)
+    -- open the new version from this date
     INSERT INTO gold.dim_customer (customer_id, rfm_segment, dwh_valid_from, dwh_valid_to, dwh_is_current)
-    SELECT ch.customer_id, ch.rfm_segment, ch.snapshot_date, '9999-12-31', 1
-    FROM #changed AS ch;
+    SELECT customer_id, rfm_segment, @snapshot_date, '9999-12-31', 1
+    FROM #changed;
 
     DROP TABLE #changed;
     COMMIT TRANSACTION;
 END;
 GO
+USE ecommerce_rfm_dwh;
+GO
 
+
+CREATE OR ALTER PROCEDURE gold.rebuild_customer_history
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    -- back to the start: keep only the first 'unknown' version of each customer
+    DELETE FROM gold.dim_customer
+    WHERE customer_key <> -1 AND rfm_segment <> N'unknown';
+
+    UPDATE gold.dim_customer
+    SET dwh_valid_to = '9999-12-31', dwh_is_current = 1
+    WHERE customer_key <> -1 AND rfm_segment = N'unknown';
+
+    -- replay every snapshot, oldest first
+    DECLARE @d date = (SELECT MIN(snapshot_date) FROM gold.customer_segment_snapshot);
+    WHILE @d IS NOT NULL
+    BEGIN
+        EXEC gold.apply_customer_segment_scd2 @snapshot_date = @d;
+        SET @d = (SELECT MIN(snapshot_date) FROM gold.customer_segment_snapshot WHERE snapshot_date > @d);
+    END;
+END;
+GO
 /* ===============================================================
    E5-03  Facts: see gold_load_batched.sql (batched, replaces the old single-transaction load)
    =============================================================== */
