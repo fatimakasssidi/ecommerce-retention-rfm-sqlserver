@@ -54,19 +54,30 @@ Clean up after the test (the restored copy takes about 20 GB):
 DROP DATABASE ecommerce_rfm_restore_test;
 ```
 
-## Results (to fill in)
+## Results (measured)
 
 | Measure | Value |
 |---|---|
-| Full backup size | |
-| Full backup duration | |
-| Restore duration (RTO, full + differential) | |
-| `fact_event` rows, restored | |
-| `fact_event` rows, live | |
-| Result | |
+| Full backup size | 7,523,712 KB (about 7.2 GiB; 7.7 GB as shown by Docker), compressed |
+| Full backup duration | 183.9 s (2,177,522 pages, 92.5 MB/s), verified with RESTORE VERIFYONLY |
+| Differential backup size | 184 KB (almost no data changed after the full backup) |
+| Differential backup duration | 0.917 s (426 pages, 3.6 MB/s) |
+| Restore duration (RTO, full + differential) | 155.7 s (about 2 min 36 s): full restore 128.3 s + differential restore 27.4 s |
+| `fact_event` rows, restored | 109,819,992 (measured) |
+| `fact_event` rows, live | 109,819,992 (measured) |
+| Result | Pass: row counts equal, RTO measured |
 
 ## Conclusion (to write after the test)
 
-The backups restore to an identical database if the row counts match. The RTO and RPO above are the figures
+The backups restore to an identical database: the row counts match (109,819,992 in both). The restore duration is
+still to be measured. The RTO and RPO above are the figures
 to quote in the report. Compare the RTO with the rebuild time from the Kaggle files (about 1.5 hours); the faster
 route is the recovery procedure documented for the project.
+
+## Restore test result (E9-05)
+
+- The database was restored under a new name, from the full and differential backups.
+- The restored copy holds 109,819,992 `fact_event` rows, equal to the live database.
+- Recovery time (RTO): 155.7 s for the full restore and the differential together.
+- Recovery point (RPO): one day, the time of the last differential backup (decision ADR-010).
+- The restored copy is dropped after the test, to free its space.
