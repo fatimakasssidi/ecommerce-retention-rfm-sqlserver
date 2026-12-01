@@ -1,0 +1,54 @@
+# CI pipeline (E10-06): builds the schema from the repository on a fresh SQL Server and checks it.
+
+name: ci
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  build-and-check:
+    runs-on: ubuntu-latest
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: ${{ secrets.MSSQL_SA_PASSWORD }}
+          MSSQL_PID: Developer
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P $MSSQL_SA_PASSWORD -C -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the schema in order
+        env:
+          MSSQL_SA_PASSWORD: ${{ secrets.MSSQL_SA_PASSWORD }}
+        run: |
+          SQLCMD="docker run --rm --network host -v ${GITHUB_WORKSPACE}/sql:/sql -w /sql mcr.microsoft.com/mssql-tools18 /opt/mssql-tools18/bin/sqlcmd -S localhost,1433 -U sa -P $MSSQL_SA_PASSWORD -C -b"
+          for f in \
+            00_setup/00_create_databases.sql \
+            01_bronze/rees46_events.sql \
+            04_silver/silver_tables.sql \
+            05_gold/dim_date.sql \
+            05_gold/gold_tables.sql \
+            06_etl/etl_gold.sql \
+            06_etl/etl_master.sql \
+            07_dq/dq_results.sql \
+            08_analytics/calc_rfm.sql \
+            08_analytics/churn.sql ; do
+            echo "== $f"
+            $SQLCMD -i "$f"
+          done
+
+      - name: Check the schema
+        env:
+          MSSQL_SA_PASSWORD: ${{ secrets.MSSQL_SA_PASSWORD }}
+        run: |
+          docker run --rm --network host -v ${GITHUB_WORKSPACE}/tests:/t -w /t mcr.microsoft.com/mssql-tools18 \
+            /opt/mssql-tools18/bin/sqlcmd -S localhost,1433 -U sa -P "$MSSQL_SA_PASSWORD" -C -b -i ci_check.sql
