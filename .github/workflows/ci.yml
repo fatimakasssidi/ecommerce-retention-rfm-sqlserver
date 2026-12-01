@@ -45,7 +45,7 @@ jobs:
             08_analytics/calc_rfm.sql \
             08_analytics/churn.sql ; do
             echo "== $f"
-            docker exec "$CID" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -i "/tmp/sql/$f"
+            docker exec "$CID" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -I -i "/tmp/sql/$f"
           done
 
       - name: Check the schema
@@ -54,4 +54,4 @@ jobs:
         run: |
           CID=$(docker ps --filter "ancestor=mcr.microsoft.com/mssql/server:2022-latest" -q | head -n 1)
           docker cp tests/ci_check.sql "$CID:/tmp/ci_check.sql"
-          docker exec "$CID" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -i /tmp/ci_check.sql
+          docker exec "$CID" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -I -i /tmp/ci_check.sql
