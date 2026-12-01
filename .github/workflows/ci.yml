@@ -1,5 +1,5 @@
 # CI pipeline (E10-06): builds the schema from the repository on a fresh SQL Server and checks it.
-
+# sqlcmd runs INSIDE the SQL Server container (it is already in the image), so no extra image is needed.
 name: ci
 
 on:
@@ -30,7 +30,9 @@ jobs:
         env:
           MSSQL_SA_PASSWORD: ${{ secrets.MSSQL_SA_PASSWORD }}
         run: |
-          SQLCMD="docker run --rm --network host -v ${GITHUB_WORKSPACE}/sql:/sql -w /sql mcr.microsoft.com/mssql-tools18 /opt/mssql-tools18/bin/sqlcmd -S localhost,1433 -U sa -P $MSSQL_SA_PASSWORD -C -b"
+          CID=$(docker ps --filter "ancestor=mcr.microsoft.com/mssql/server:2022-latest" -q | head -n 1)
+          echo "SQL Server container: $CID"
+          docker cp sql/. "$CID:/tmp/sql"
           for f in \
             00_setup/00_create_databases.sql \
             01_bronze/rees46_events.sql \
@@ -43,12 +45,13 @@ jobs:
             08_analytics/calc_rfm.sql \
             08_analytics/churn.sql ; do
             echo "== $f"
-            $SQLCMD -i "$f"
+            docker exec "$CID" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -i "/tmp/sql/$f"
           done
 
       - name: Check the schema
         env:
           MSSQL_SA_PASSWORD: ${{ secrets.MSSQL_SA_PASSWORD }}
         run: |
-          docker run --rm --network host -v ${GITHUB_WORKSPACE}/tests:/t -w /t mcr.microsoft.com/mssql-tools18 \
-            /opt/mssql-tools18/bin/sqlcmd -S localhost,1433 -U sa -P "$MSSQL_SA_PASSWORD" -C -b -i ci_check.sql
+          CID=$(docker ps --filter "ancestor=mcr.microsoft.com/mssql/server:2022-latest" -q | head -n 1)
+          docker cp tests/ci_check.sql "$CID:/tmp/ci_check.sql"
+          docker exec "$CID" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -i /tmp/ci_check.sql
