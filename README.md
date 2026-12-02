@@ -1,8 +1,10 @@
 # E-commerce Customer Retention & RFM: SQL Server Data Platform
 
+[![ci](https://github.com/OWNER/ecommerce-retention-rfm-sqlserver/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/ecommerce-retention-rfm-sqlserver/actions/workflows/ci.yml)
+
 A production-style data platform in SQL Server, built on a large e-commerce event stream, that answers four business questions: **who are our best customers, who is at risk of leaving, how well do we retain customers, and where do shoppers drop out?**
 
-> **Status:** work in progress. Results, benchmarks and the Power BI report will be added as each phase is completed.
+> **Status:** Part 1 (SQL Server) is complete. Part 2 (Power BI) is not started.
 
 ## Architecture
 
@@ -36,7 +38,7 @@ Raw data is **not** included in this repository. Source, license and data policy
 - RFM, weekly cohort retention, churn, funnel and cart abandonment analysis
 - Performance tuning with measured before/after results (indexes, columnstore, partitioning, Query Store)
 - Security (roles, row-level security, masking), backup and a tested restore
-- tSQLt tests and a GitHub Actions pipeline
+- A GitHub Actions pipeline that rebuilds the database from the repository and checks its structure
 
 **Part 2: Power BI**
 - Semantic model and a documented DAX measure library
@@ -53,6 +55,18 @@ Raw data is **not** included in this repository. Source, license and data policy
 | [`docs/churn_definition.md`](docs/churn_definition.md) | Churn rule and validation |
 | [`docs/conventions.md`](docs/conventions.md) | Naming and T-SQL style |
 
+## Quality and verification
+
+Three kinds of checks, each proving something different:
+
+| Check | Where it runs | What it proves |
+|---|---|---|
+| CI pipeline (`.github/workflows/ci.yml`) | GitHub, on every push | The database builds from the repository, and its structure is complete (`tests/ci_check.sql`) |
+| Data quality rules (13 rules, scorecard) | Your server, after each load | The data is valid, and no row is lost between layers |
+| Reconciliation and restore test | Your server | Bronze, silver and gold agree, and the backups restore the same data |
+
+The CI pipeline does not load data, because the source files are too large and their license forbids redistribution. Data correctness is verified on the real data, as described above.
+
 ## Repository structure
 
 ![Repository structure](docs/repo_structure.svg)
@@ -64,6 +78,7 @@ SQL Server runs in Docker. You need Docker Desktop and a `.env` file with your o
 ```powershell
 copy .env.example .env      # then edit the password in .env
 docker compose up -d
+.\scripts\deploy.ps1          # builds both databases from the repository, in order
 ```
 
 Connect with SSMS to `localhost,1434` (login `sa`). More setup steps will be added as the project grows.
