@@ -1,0 +1,64 @@
+# Serving Contract (E11-01, E11-05)
+
+Project: E-commerce Customer Retention & RFM (SQL Server)
+Schema: `serving` in `ecommerce_rfm_dwh`. This is the only schema the Power BI reader (`powerbi_reader`) can query.
+Status: **approved (E11-01 signed off). Views built from this contract.**
+
+## Principles
+
+1. Power BI reads `serving` only. It never reads `gold`, `silver` or `audit` directly.
+2. Each view has one grain (one row = one thing), stated below.
+3. Columns have business names (no `_key` surrogate keys, except where needed to join views).
+4. Views read live data. The only table that is refreshed is the daily aggregate (E11-03), by a procedure.
+
+## Views
+
+| View | Grain (one row = one) | Columns | Source |
+|---|---|---|---|
+| `serving.v_orders` | an order (a session with a purchase) | order_date, customer_id, line_count, order_value | gold.fact_order, gold.dim_date, gold.dim_customer |
+| `serving.v_order_lines` | a purchase line | order_date, product_id, category_group, brand_name, price | gold.fact_order_line, gold.dim_product, gold.dim_category, gold.dim_brand |
+| `serving.v_customers` | a customer (current version) | customer_id, rfm_segment, orders, revenue, first_order_date, last_order_date | gold.dim_customer, gold.v_customer_value |
+| `serving.v_rfm_latest` | a customer, at the latest RFM snapshot | customer_id, recency_days, frequency, monetary, recency_score, frequency_score, monetary_score, rfm_segment | gold.report_customer_rfm |
+| `serving.v_churn_latest` | a customer, at the latest snapshot | customer_id, days_since_last_order, churn_status, is_at_risk | gold.report_customer_churn |
+| `serving.v_segment_summary` | a segment | rfm_segment, customers, pct_customers, revenue, pct_revenue, avg_orders | gold.v_segment_summary |
+| `serving.v_dates` | a calendar day | full_date, week_start_date, is_partial_week, is_black_friday | gold.dim_date |
+| `serving.v_cohort_retention` | a cohort week and a week since first order | cohort_week, weeks_since, cohort_size, buyers, retention_pct, is_partial_cohort, is_partial_observation | gold.v_cohort_retention |
+| `serving.v_funnel` | a category group and a week | category_group, week_start_date, sessions_viewed, sessions_carted, sessions_purchased, view_to_cart_pct, view_to_purchase_pct | gold.v_funnel_category_week |
+| `serving.v_category_ranking` | a category group | category_group, revenue, pct_revenue, revenue_rank | gold.v_category_ranking |
+| `serving.v_brand_ranking` | a brand | brand_name, revenue, sessions_viewed, sessions_purchased, conversion_pct, revenue_rank | gold.v_brand_ranking |
+| `serving.v_cart_abandonment` | the overall summary (one row) | sessions_with_cart, abandoned_sessions, abandonment_pct, abandoning_customers, abandoned_cart_value | gold.v_cart_abandonment_summary |
+| `serving.v_data_quality` | a data quality rule | rule_id, description, severity, rows_checked, rows_failed, status | audit.v_dq_scorecard |
+
+Aggregate (E11-03):
+
+| Table | Grain | Columns | Refreshed by |
+|---|---|---|---|
+| `serving.agg_events_daily` | a day, a category group, an event type | event_date, category_group, event_type, events, sessions | `serving.refresh_agg_events` (after the ETL) |
+
+## Refresh and dependencies (E11-05)
+
+Run in this order. Each step depends on the one before it.
+
+1. `EXEC audit.run_full_etl;`: rebuilds the gold layer (dimensions and facts).
+2. `EXEC gold.calc_rfm @snapshot_date = '2019-12-01';`: RFM for the reporting date.
+3. `EXEC gold.calc_churn @snapshot_date = '2019-12-01', @churn_days = 21;`: churn for the same date.
+4. `EXEC serving.refresh_agg_events;`: rebuilds `agg_events_daily` (depends on the facts, step 1).
+5. Data quality: `EXEC audit.run_dq_checks;` (after steps 1 to 4), so the scorecard view shows the new run.
+
+The views (steps 1 to 5) read live data, so they need no refresh of their own. Power BI then imports the views (or the aggregate) when its dataset is refreshed, after step 5.
+
+## Notes for the reader
+
+- The RFM and churn views show **one snapshot** (1 December 2019). The segment history is in `gold.dim_customer`
+  and is not exposed in `serving` yet; that is a decision for the report, not a default.
+- `v_customers` shows the current segment (1 December). Point-in-time segment analysis uses the orders,
+  which carry the version valid on the order date.
+- Monetary values are in currency units (decision D7).
+
+## Sign-off
+
+| Item | Decision | Signed off by | Date |
+|---|---|---|---|
+| View list and grains | Approved | Product owner (you) | 2026-12-02 |
+| Refresh order | Approved | Product owner (you) | 2026-12-02 |
+| RFM and churn at one snapshot only | Approved | Product owner (you) | 2026-12-02 |
