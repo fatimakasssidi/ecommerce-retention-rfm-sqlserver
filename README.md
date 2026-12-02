@@ -1,6 +1,6 @@
 # E-commerce Customer Retention & RFM: SQL Server Data Platform
 
-[![ci](https://github.com/OWNER/ecommerce-retention-rfm-sqlserver/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/ecommerce-retention-rfm-sqlserver/actions/workflows/ci.yml)
+[![ci](https://github.com/fatimakasssidi/ecommerce-retention-rfm-sqlserver/actions/workflows/ci.yml/badge.svg)](https://github.com/fatimakasssidi/ecommerce-retention-rfm-sqlserver/actions/workflows/ci.yml)
 
 A production-style data platform in SQL Server, built on a large e-commerce event stream, that answers four business questions: **who are our best customers, who is at risk of leaving, how well do we retain customers, and where do shoppers drop out?**
 
