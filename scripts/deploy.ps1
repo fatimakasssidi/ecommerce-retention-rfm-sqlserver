@@ -45,7 +45,7 @@ if ($LASTEXITCODE -ne 0) { throw "docker cp failed" }
 foreach ($file in $order) {
     $path = "/tmp/deploy/" + ($file -replace '\\', '/')
     Write-Host "Running $file ..." -ForegroundColor Cyan
-    docker exec $Container $sqlcmd -S localhost -U sa -P $env:MSSQL_SA_PASSWORD -C -b -i $path
+    docker exec $Container $sqlcmd -S localhost -U sa -P $env:MSSQL_SA_PASSWORD -C -b -I -i $path
     if ($LASTEXITCODE -ne 0) { throw "Script failed: $file (exit code $LASTEXITCODE)" }
 }
 Write-Host "Deployment complete." -ForegroundColor Green
