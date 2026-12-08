@@ -64,3 +64,33 @@ The views (steps 1 to 5) read live data, so they need no refresh of their own. P
 | View list and grains | Approved | Product owner (you) | 2026-12-02 |
 | Refresh order | Approved | Product owner (you) | 2026-12-02 |
 | RFM and churn at one snapshot only | Approved | Product owner (you) | 2026-12-02 |
+
+## 7. Import versus DirectQuery test (E11-06)
+
+Object: `serving.v_orders` (1,402,758 rows), with a line chart of the sum of `order_value` by `order_date`.
+Method: Power BI Desktop, connected as `test_powerbi` (the reader login). Draw times from Performance analyzer.
+The first draw of each session is cold (reads from disk or the connection) and is excluded from the median.
+
+| Measure | Import | DirectQuery |
+|---|---|---|
+| `.pbix` file size | 10,498,420 bytes (10.0 MB), table visual | 17,044 bytes (16.6 KB), line chart |
+| Refresh time | 15 s, 13 s, 13 s (median 13 s) | not applicable |
+| Draw time, warm runs (ms) | 84, 84, 90, 86, 125 (median 86) | 64, 67, 70, 68 (median 67.5) |
+| Draw time, cold first draw (ms) | 231 | 139, 152 |
+| Load on SQL Server | only at refresh | one query per visual draw |
+| Data freshness | as of the last refresh | current at each draw |
+
+Decision: **Import**, for this project.
+
+Reasons:
+- The data changes at most once a day, and fits easily in about 10 MB.
+- Draw speed does not separate the two modes for this chart (86 ms against 67.5 ms, both fast).
+- Import keeps SQL Server free between refreshes; DirectQuery queries it on every visual draw.
+
+When DirectQuery is the better choice: when the data must be current within minutes, or when the data is too large to import.
+
+Limits of the test:
+- One visual and one machine; the figures are indicative, not a benchmark.
+- The Import file size was measured with a table visual; the line chart file was not saved separately.
+- The data is a fixed historical period, so freshness was not tested.
+
