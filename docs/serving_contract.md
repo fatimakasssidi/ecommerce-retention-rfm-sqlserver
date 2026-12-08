@@ -54,6 +54,8 @@ The views (steps 1 to 5) read live data, so they need no refresh of their own. P
 - `v_customers` shows the current segment (1 December). Point-in-time segment analysis uses the orders,
   which carry the version valid on the order date.
 - Monetary values are in currency units (decision D7).
+- **16 and 17 November 2019 is a sales surge** (see issues_log.md, section 4). It is real activity and is kept
+  in every view. Reports must annotate it, so the spike is not read as a data error.
 
 ## Sign-off
 

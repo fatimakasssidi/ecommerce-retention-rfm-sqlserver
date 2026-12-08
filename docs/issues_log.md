@@ -68,3 +68,18 @@ Every exclusion has a rule, a count and a place where it is checked.
 | Session with two users | Kept, customer = user of the first purchase | 939 sessions of 23,016,650 | DQ-12 |
 
 The rules are enforced by `audit.run_dq_checks`, and the latest status is in `audit.v_dq_scorecard`.
+
+---
+
+## 4. Sales surge, 16 and 17 November 2019 (documented event)
+
+- **What:** daily revenue jumps from about 7 million to 23 million on 16 November, then to 58 million on 17 November,
+  and returns to normal on 18 November (orders 151,474 on the 17th, against about 21,000 on a normal day).
+- **Evidence it is real activity, not a data error:**
+  - Purchases are spread across the day, from 3 UTC to 16 UTC, with no flat automated pattern.
+  - 79% of the buyers that day bought once (89,611 of about 114,000 buyers). Few buyers placed many orders.
+  - The most frequent order value (128.42) is only about 2% of that day's orders; the prices are varied.
+- **Decision:** kept in all analyses, as a real event. Excluding it would remove about 80 million of revenue.
+- **Cause:** not in the data. Likely a promotion or flash sale; to be confirmed with the business.
+- **For the report:** shown on the chart with an annotation, so readers do not read the spike as an error.
+

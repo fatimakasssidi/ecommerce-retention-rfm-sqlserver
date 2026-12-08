@@ -30,8 +30,10 @@ function Get-SqlValue {
     $out = docker exec $Container /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P $env:MSSQL_SA_PASSWORD `
            -C -I -b -h -1 -W -d ecommerce_rfm_dwh -Q $Query 2>&1
     if ($LASTEXITCODE -ne 0) { return "ERROR: " + (($out | Select-Object -Last 1) -join ' ') }
-    $line = ($out | Where-Object { $_ -and $_.Trim() -ne '' } | Select-Object -Last 1)
-    return "$line".Trim()
+    # Skip blank lines and the "(N rows affected)" messages that sqlcmd prints; keep the value
+    $value = $out | Where-Object { $_ -and $_.Trim() -ne '' -and $_.Trim() -notmatch '^\(\d+ rows? affected\)$' } |
+             Select-Object -Last 1
+    return "$value".Trim()
 }
 
 # ---------- E11-01: serving contract exists and is approved ----------
