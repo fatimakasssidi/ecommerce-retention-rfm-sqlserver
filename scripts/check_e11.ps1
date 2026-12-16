@@ -44,12 +44,14 @@ Add-Result "E11-01" "contract is approved" ($contractText -match "approved") "st
 
 # ---------- E11-02: the 13 serving views exist and return the expected rows ----------
 $viewCount = Get-SqlValue "SELECT COUNT(*) FROM sys.views WHERE schema_id = SCHEMA_ID(N'serving');"
-Add-Result "E11-02" "13 serving views exist" ($viewCount -eq "13") "found: $viewCount"
+Add-Result "E11-02" "14 serving views exist" ($viewCount -eq "14") "found: $viewCount"
 
 $orders = Get-SqlValue "SELECT COUNT_BIG(*) FROM serving.v_orders;"
 Add-Result "E11-02" "v_orders = 1,402,758 rows" ($orders -eq "1402758") "found: $orders"
 
 $lines = Get-SqlValue "SELECT COUNT_BIG(*) FROM serving.v_order_lines;"
+$products = Get-SqlValue "SELECT COUNT_BIG(*) FROM serving.v_products;"
+Add-Result "E11-02" "v_products = 206,876 rows (catalogue)" ($products -eq "206876") "found: $products"
 Add-Result "E11-02" "v_order_lines = 1,659,703 rows" ($lines -eq "1659703") "found: $lines"
 
 $rev = Get-SqlValue "SELECT CAST(SUM(order_value) AS decimal(18,2)) FROM serving.v_orders;"

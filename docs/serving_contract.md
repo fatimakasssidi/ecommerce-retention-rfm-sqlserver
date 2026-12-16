@@ -17,6 +17,7 @@ Status: **approved (E11-01 signed off). Views built from this contract.**
 |---|---|---|---|
 | `serving.v_orders` | an order (a session with a purchase) | order_date, customer_id, line_count, order_value | gold.fact_order, gold.dim_date, gold.dim_customer |
 | `serving.v_order_lines` | a purchase line | order_date, product_id, category_group, brand_name, price | gold.fact_order_line, gold.dim_product, gold.dim_category, gold.dim_brand |
+| `serving.v_products` | a product (one row per product in the catalogue) | product_id, category_group, brand_name | gold.dim_product, gold.dim_category, gold.dim_brand |
 | `serving.v_customers` | a customer (current version) | customer_id, rfm_segment, orders, revenue, first_order_date, last_order_date | gold.dim_customer, gold.v_customer_value |
 | `serving.v_rfm_latest` | a customer, at the latest RFM snapshot | customer_id, recency_days, frequency, monetary, recency_score, frequency_score, monetary_score, rfm_segment | gold.report_customer_rfm |
 | `serving.v_churn_latest` | a customer, at the latest snapshot | customer_id, days_since_last_order, churn_status, is_at_risk | gold.report_customer_churn |
@@ -57,6 +58,12 @@ The views (steps 1 to 5) read live data, so they need no refresh of their own. P
 - **16 and 17 November 2019 is a sales surge** (see issues_log.md, section 4). It is real activity and is kept
   in every view. Reports must annotate it, so the spike is not read as a data error.
 
+## Contract change 2 (option 2, approved)
+
+- Added `serving.v_products` (dimension). `v_order_lines` joins to it on `product_id`.
+- Reason: brand and category become real dimensions in Power BI, defined once, instead of repeated text on each line.
+- Approved by the product owner (you), 2026-12-08. View file: `sql_serving/serving_products.sql`.
+
 ## Sign-off
 
 | Item | Decision | Signed off by | Date |
@@ -93,4 +100,4 @@ Limits of the test:
 - One visual and one machine; the figures are indicative, not a benchmark.
 - The Import file size was measured with a table visual; the line chart file was not saved separately.
 - The data is a fixed historical period, so freshness was not tested.
-
+| Contract change 2: v_products added | Approved | Product owner (you) | 2026-12-08 |
