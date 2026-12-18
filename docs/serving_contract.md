@@ -36,6 +36,20 @@ Aggregate (E11-03):
 |---|---|---|---|
 | `serving.agg_events_daily` | a day, a category group, an event type | event_date, category_group, event_type, events, sessions | `serving.refresh_agg_events` (after the ETL) |
 
+## Contract change 3 (approved): slow views stored as tables
+
+`v_brand_ranking`, `v_funnel` and `v_cart_abandonment` scan the 110 million events on every read (about 6 minutes).
+They are now stored in three tables, refreshed after the ETL. The view names and columns are unchanged, so Power BI
+needs no change.
+
+| View (unchanged name) | Stored in | Refreshed by |
+|---|---|---|
+| `serving.v_brand_ranking` | `serving.brand_ranking` | `serving.refresh_slow_tables` |
+| `serving.v_funnel` | `serving.funnel_category_week` | `serving.refresh_slow_tables` |
+| `serving.v_cart_abandonment` | `serving.cart_abandonment` | `serving.refresh_slow_tables` |
+
+Script: `sql_serving/serving_tables.sql`. Called automatically by `audit.run_full_etl` (step "serving tables").
+
 ## Refresh and dependencies (E11-05)
 
 Run in this order. Each step depends on the one before it.
@@ -43,7 +57,7 @@ Run in this order. Each step depends on the one before it.
 1. `EXEC audit.run_full_etl;`: rebuilds the gold layer (dimensions and facts).
 2. `EXEC gold.calc_rfm @snapshot_date = '2019-12-01';`: RFM for the reporting date.
 3. `EXEC gold.calc_churn @snapshot_date = '2019-12-01', @churn_days = 21;`: churn for the same date.
-4. `EXEC serving.refresh_agg_events;`: rebuilds `agg_events_daily` (depends on the facts, step 1).
+4. `EXEC serving.refresh_agg_events;` and `EXEC serving.refresh_slow_tables;`: rebuild the aggregate and the three stored views (depend on the facts, step 1). Both run automatically inside `audit.run_full_etl`.
 5. Data quality: `EXEC audit.run_dq_checks;` (after steps 1 to 4), so the scorecard view shows the new run.
 
 The views (steps 1 to 5) read live data, so they need no refresh of their own. Power BI then imports the views (or the aggregate) when its dataset is refreshed, after step 5.

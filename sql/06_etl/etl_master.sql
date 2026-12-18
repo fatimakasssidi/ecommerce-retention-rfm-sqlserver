@@ -40,6 +40,10 @@ BEGIN
         SET @step = 'gold orders and lines';
         EXEC gold.load_fact_order_and_lines;
 
+        SET @step = 'serving tables';
+        EXEC serving.refresh_agg_events;
+        EXEC serving.refresh_slow_tables;
+
         UPDATE audit.etl_run
         SET status = 'success', finished_at = SYSUTCDATETIME(),
             rows_loaded = (SELECT COUNT_BIG(*) FROM gold.fact_event)
