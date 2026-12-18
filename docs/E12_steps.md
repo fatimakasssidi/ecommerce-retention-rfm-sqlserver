@@ -33,6 +33,9 @@ Rule for the whole epic: every measure is checked against a SQL result, and the 
 3. Tick all 14 serving views and `agg_events_daily` (15 tables in total).
 4. **Load**.
 
+**Note (contract change 3):** `v_brand_ranking`, `v_funnel` and `v_cart_abandonment` now read stored tables, so they
+load in seconds. Their values are as of the last ETL run (`audit.run_full_etl`), not live.
+
 **Check:** the Model view shows 15 tables and no warnings. Row counts as in the table above (`v_orders` 1,402,758; `v_order_lines` 1,659,703; `v_customers` 697,470; `v_products` 206,876).
 
 ---
@@ -162,6 +165,9 @@ Cart abandonment % = SELECTEDVALUE ( v_cart_abandonment[abandonment_pct] )
 
 **Check:** a table of `v_rfm_latest[rfm_segment]` with `Segment customers` must total 697,470, and equal the sum of `customers` in `v_segment_summary`.
 
+**Check after a refresh:** `Cart abandonment %` must equal 59.41 (the stored value). After any ETL run, confirm that the
+stored tables were refreshed: `SELECT refreshed_at FROM serving.cart_abandonment;` must show the time of the last run.
+
 ---
 
 ## E12-08: Display folders and hidden columns
@@ -210,3 +216,6 @@ Cart abandonment % = SELECTEDVALUE ( v_cart_abandonment[abandonment_pct] )
 
 - The report uses the test login `test_powerbi`. Before the report is shared, create a dedicated reader login that can read only `serving` (E9).
 - The product dimension (`v_products`) was added by contract change 2, approved 2026-12-08 (see `serving_contract.md`).
+- Contract change 3 (approved): the brand ranking, funnel and cart abandonment views are stored tables, refreshed by
+  `audit.run_full_etl`. The report shows the values as of the last refresh. Before publishing, run the ETL, then refresh
+  the report in Power BI (**Home, Refresh**), so the report and the stored tables are from the same run.
