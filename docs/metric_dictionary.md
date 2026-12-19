@@ -44,6 +44,7 @@ Status values: **Draft** (decided, but depends on an assumption to confirm durin
 ### Revenue and orders
 
 **K01 Revenue**
+- **Power BI measure:** `Revenue` (Base)
 - **Definition:** value of all valid purchases in the period.
 - **Formula:** `SUM(price)` over valid purchases.
 - **Grain:** day, week and month, also by category and brand.
@@ -51,6 +52,7 @@ Status values: **Draft** (decided, but depends on an assumption to confirm durin
 - **Status:** Draft (price anomalies reviewed in E3-07).
 
 **K02 Order count**
+- **Power BI measure:** `Orders` (Base)
 - **Definition:** number of orders in the period.
 - **Formula:** `COUNT(DISTINCT user_session)` over sessions with at least one valid purchase.
 - **Grain:** day, week and month.
@@ -58,6 +60,7 @@ Status values: **Draft** (decided, but depends on an assumption to confirm durin
 - **Status:** Draft (confirmed in E3-07).
 
 **K03 Average order value (AOV)**
+- **Power BI measure:** `Average order value` (Base)
 - **Definition:** average value of an order.
 - **Formula:** `K01 / K02`. The median order value is shown next to it.
 - **Grain:** day, week and month, also by segment.
@@ -66,18 +69,21 @@ Status values: **Draft** (decided, but depends on an assumption to confirm durin
 ### Customers
 
 **K04 Active users**
+- **Power BI measure:** Not built in E12 (needs event-level users, not in the serving model)
 - **Definition:** users with at least one event of any type in the period.
 - **Formula:** `COUNT(DISTINCT user_id)`.
 - **Grain:** day and week.
 - **Status:** Confirmed.
 
 **K05 Active buyers**
+- **Power BI measure:** `Buyers` (Base), for the chosen period
 - **Definition:** users with at least one valid order in the period.
 - **Formula:** `COUNT(DISTINCT user_id)` over valid orders.
 - **Grain:** day and week.
 - **Status:** Confirmed.
 
 **K06 New buyers**
+- **Power BI measure:** Not built in E12
 - **Definition:** users whose first valid order falls in the period.
 - **Formula:** users where `MIN(order_date)` is in the period.
 - **Grain:** day and week.
@@ -85,10 +91,12 @@ Status values: **Draft** (decided, but depends on an assumption to confirm durin
 - **Status:** Confirmed.
 
 **K07 Returning buyers**
+- **Power BI measure:** Not built in E12
 - **Formula:** `K05 - K06`.
 - **Status:** Confirmed.
 
 **K08 Repeat purchase rate**
+- **Power BI measure:** Not built in E12
 - **Definition:** share of buyers who bought more than once.
 - **Formula:** buyers with 2 or more valid orders / buyers with at least 1 valid order.
 - **Grain:** whole period, and by weekly cohort.
@@ -96,12 +104,14 @@ Status values: **Draft** (decided, but depends on an assumption to confirm durin
 - **Status:** Draft.
 
 **K09 Days to second order**
+- **Power BI measure:** Not built in E12
 - **Definition:** days between a buyer's first and second valid order.
 - **Formula:** `DATEDIFF(day, first_order_date, second_order_date)`, reported as the **median** and a distribution.
 - **Edge cases:** only gaps shorter than the period can be observed, so long gaps are missing. This limits how the churn window is chosen (see `churn_definition.md`).
 - **Status:** Draft.
 
 **K10 Purchase retention (weekly cohort)**
+- **Power BI measure:** `Retention %` (Customers), from `serving v_cohort_retention`
 - **Definition:** share of a weekly cohort of first-time buyers who buy again in a later week.
 - **Cohort:** buyers grouped by the week of their first valid order.
 - **Formula:** buyers of cohort C with at least one valid order in week `C + k` / size of cohort C. Week 0 is 100% by definition.
@@ -110,6 +120,7 @@ Status values: **Draft** (decided, but depends on an assumption to confirm durin
 - **Status:** Draft.
 
 **K11 Engagement retention (weekly cohort)**
+- **Power BI measure:** Not built in E12 (engagement cohorts are in SQL only)
 - **Definition:** share of a weekly cohort of new users who come back with any event in a later week.
 - **Cohort:** users grouped by the week of their first event.
 - **Formula:** users of cohort C with at least one event in week `C + k` / size of cohort C.
@@ -117,18 +128,21 @@ Status values: **Draft** (decided, but depends on an assumption to confirm durin
 - **Status:** Draft.
 
 **K12 Churned buyer (flag)**
+- **Power BI measure:** `Churned customers` (Customers)
 - **Definition:** a buyer who has not ordered for longer than the churn window.
 - **Formula:** `days_since_last_order > N` at the snapshot date. The rule and the choice of `N` are in `churn_definition.md`.
 - **Grain:** buyer and snapshot date.
 - **Status:** Draft (N confirmed in E3-09).
 
 **K13 Churn rate (weekly)**
+- **Power BI measure:** Not built in E12 (can be derived: Churned customers / Distinct customers)
 - **Definition:** share of buyers who become churned during a week.
 - **Formula:** buyers who became churned during week W / buyers not churned at the start of week W. Reactivated buyers are reported next to it.
 - **Grain:** week.
 - **Status:** Draft (N confirmed in E3-09).
 
 **K14 Customer value to date**
+- **Power BI measure:** `Average customer value` (Customers)
 - **Definition:** total revenue a buyer has generated up to the snapshot date.
 - **Formula:** `SUM(price)` over the buyer's valid purchases. The segment value is the average of its buyers.
 - **Grain:** buyer, then segment and cohort.
@@ -136,12 +150,14 @@ Status values: **Draft** (decided, but depends on an assumption to confirm durin
 - **Status:** Draft.
 
 **K15 Revenue share and Pareto**
+- **Power BI measure:** Not built in E12 (Pareto is in SQL only)
 - **Definition:** share of revenue from a segment, or cumulative share when buyers are ranked by revenue.
 - **Formula:** segment revenue / revenue of buyers with a `user_id`. Pareto: cumulative revenue share of buyers ranked from highest to lowest.
 - **Grain:** segment, or buyer rank.
 - **Status:** Draft.
 
 **K16 RFM components**
+- **Power BI measure:** `Segment customers` (Customers), with RFM columns of `serving v_customers`
 - **Definition:** recency, frequency and monetary values per buyer.
 - **Formula:** defined in `rfm_rules.md`.
 - **Status:** Draft.
@@ -151,18 +167,22 @@ Status values: **Draft** (decided, but depends on an assumption to confirm durin
 A funnel counts **distinct sessions**. Each stage counts the sessions that reached **that stage**, without requiring the earlier stages (decision D8). The share of purchase sessions without a cart event is reported next to the funnel.
 
 **K17 View-to-cart rate**
+- **Power BI measure:** Not built in E12 (only the view-to-purchase rate exists)
 - **Formula:** sessions with a view and a cart event / sessions with a view event.
 - **Grain:** category and week.
 
 **K18 Cart-to-purchase rate**
+- **Power BI measure:** Not built in E12
 - **Formula:** sessions with a view, a cart and a purchase / sessions with a view and a cart.
 - **Grain:** category and week.
 
 **K19 Conversion rate**
+- **Power BI measure:** `Funnel view to purchase %` (Funnel)
 - **Formula:** sessions with a view and a purchase / sessions with a view.
 - **Grain:** category and week.
 
 **K20 Cart abandonment rate**
+- **Power BI measure:** `Cart abandonment %` (Funnel)
 - **Definition:** share of sessions with a cart event that end without a purchase.
 - **Formula:** sessions with a cart event and no purchase / sessions with a cart event.
 - **Grain:** category and week. The list of abandoned sessions (with value of the carts) is an output of E7-11.
@@ -172,11 +192,13 @@ A funnel counts **distinct sessions**. Each stage counts the sessions that reach
 ### Data quality
 
 **K21 Data quality pass rate**
+- **Power BI measure:** Not built in E12 (table in `serving v_data_quality`)
 - **Formula:** rows that pass a rule / rows checked by that rule.
 - **Grain:** rule and load run.
 - **Status:** Confirmed.
 
 **K22 Excluded row rate**
+- **Power BI measure:** Not built in E12
 - **Formula:** rows removed from KPI calculations (duplicates, invalid prices, unknown event types, missing users) / rows loaded into silver.
 - **Grain:** reason and load run.
 - **Status:** Confirmed.
@@ -203,6 +225,10 @@ A funnel counts **distinct sessions**. Each stage counts the sessions that reach
 ---
 
 ## 5. Open items
+
+**Power BI coverage (E12-10):** the KPIs marked "Not built in E12" exist in SQL or the data, but have no
+measure in the report yet. They are listed here so the gap is visible, not hidden. Add them in a later
+iteration, one at a time, with the same check against SQL.
 
 | Item | Resolved in |
 |---|---|
