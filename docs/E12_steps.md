@@ -36,7 +36,11 @@ Rule for the whole epic: every measure is checked against a SQL result, and the 
 **Note (contract change 3):** `v_brand_ranking`, `v_funnel` and `v_cart_abandonment` now read stored tables, so they
 load in seconds. Their values are as of the last ETL run (`audit.run_full_etl`), not live.
 
-**Check:** the Model view shows 15 tables and no warnings. Row counts as in the table above (`v_orders` 1,402,758; `v_order_lines` 1,659,703; `v_customers` 697,470; `v_products` 206,876).
+**Check:** the Model view shows 15 tables and no warnings.
+
+**Check (distinct customers):** a card with `Distinct customers = DISTINCTCOUNT ( v_customers[customer_id] )` must show
+697,470, and stay at 697,470 after each refresh. (It must match the row count, since `customer_id` is unique in the view.)
+The reader has UNMASK on `customer_id` (see `security.md`, masking decision); without it the values change on each refresh. Row counts as in the table above (`v_orders` 1,402,758; `v_order_lines` 1,659,703; `v_customers` 697,470; `v_products` 206,876).
 
 ---
 

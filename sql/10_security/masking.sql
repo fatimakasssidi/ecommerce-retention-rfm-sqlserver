@@ -19,3 +19,16 @@ GO
    REVERT;
    SELECT TOP (5) customer_key, customer_id FROM gold.dim_customer;
    Expected: test_analyst sees random customer_id values; sa sees the real ones. */
+
+-- Decision (security.md, row "Masking decision"): the report reader needs the real customer_id, because
+-- it is the join key between serving views. customer_id is an anonymous identifier, not personal data.
+-- The analyst (test_analyst) stays masked. Without this grant, random values break the relationships.
+GRANT UNMASK TO powerbi_reader;
+GO
+
+/* Check (run as the reader): the two runs must return the same values, and the distinct count 697,470.
+   EXECUTE AS USER = N'test_powerbi';
+   SELECT TOP (5) customer_key, customer_id FROM serving.v_customers;
+   SELECT COUNT(DISTINCT customer_id) AS distinct_customers FROM serving.v_customers;
+   REVERT; */
+
