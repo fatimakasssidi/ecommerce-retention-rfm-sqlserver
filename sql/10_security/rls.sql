@@ -38,18 +38,21 @@ RETURN
     INNER JOIN gold.dim_category AS c ON c.category_key = p.category_key
     WHERE p.product_key = @product_key
       AND (
-            -- administrators and writers see everything
+            -- administrators, writers and the report reader see everything
             IS_MEMBER(N'db_owner') = 1
          OR IS_MEMBER(N'etl_role') = 1
+         OR IS_MEMBER(N'powerbi_reader') = 1
          OR EXISTS (SELECT 1 FROM security.category_access AS a
                     WHERE a.user_name = USER_NAME()
-                      AND a.category_group = ISNULL(
-                              (SELECT TOP (1) c2.level_1 FROM gold.dim_category AS c2
-                               WHERE c2.category_key = c.category_key), N'unclassified')));
+                      AND a.category_group = ISNULL(c.level_1, N'unclassified')));
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'sp_category_rls')
-CREATE SECURITY POLICY sp_category_rls
+-- The policy must be dropped before its predicate function can change (SQL Server rule).
+-- Run this block when the predicate changes. It is re-created enabled.
+IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'sp_category_rls')
+    DROP SECURITY POLICY dbo.sp_category_rls;
+GO
+CREATE SECURITY POLICY dbo.sp_category_rls
     ADD FILTER PREDICATE security.fn_category_predicate(product_key) ON gold.fact_order_line
     WITH (STATE = ON);
 GO
