@@ -16,11 +16,11 @@ Status: **approved (E11-01 signed off). Views built from this contract.**
 | View | Grain (one row = one) | Columns | Source |
 |---|---|---|---|
 | `serving.v_orders` | an order (a session with a purchase) | order_date, customer_id, line_count, order_value | gold.fact_order, gold.dim_date, gold.dim_customer |
-| `serving.v_order_lines` | a purchase line | order_date, product_id, category_group, brand_name, price | gold.fact_order_line, gold.dim_product, gold.dim_category, gold.dim_brand |
+| `serving.v_order_lines` | a purchase line | order_date, product_id, customer_id, price | gold.fact_order_line, gold.dim_date, gold.dim_product, gold.dim_customer |
 | `serving.v_products` | a product (one row per product in the catalogue) | product_id, category_group, brand_name | gold.dim_product, gold.dim_category, gold.dim_brand |
-| `serving.v_customers` | a customer (current version) | customer_id, rfm_segment, orders, revenue, first_order_date, last_order_date | gold.dim_customer, gold.v_customer_value |
-| `serving.v_rfm_latest` | a customer, at the latest RFM snapshot | customer_id, recency_days, frequency, monetary, recency_score, frequency_score, monetary_score, rfm_segment | gold.report_customer_rfm |
-| `serving.v_churn_latest` | a customer, at the latest snapshot | customer_id, days_since_last_order, churn_status, is_at_risk | gold.report_customer_churn |
+| `serving.v_customers` | a customer (one row, with RFM and churn at the latest snapshot) | customer_id, rfm_segment, recency_days, frequency, monetary, recency_score, frequency_score, monetary_score, churn_status, days_since_last_order, is_at_risk, orders, revenue, first_order_date, last_order_date | gold.v_customer_value, gold.report_customer_rfm, gold.report_customer_churn |
+| `serving.v_rfm_latest` | retired from the Power BI model (contract change 4); kept in the database | | |
+| `serving.v_churn_latest` | retired from the Power BI model (contract change 4); kept in the database | | |
 | `serving.v_segment_summary` | a segment | rfm_segment, customers, pct_customers, revenue, pct_revenue, avg_orders | gold.v_segment_summary |
 | `serving.v_dates` | a calendar day | full_date, week_start_date, is_partial_week, is_black_friday | gold.dim_date |
 | `serving.v_cohort_retention` | a cohort week and a week since first order | cohort_week, weeks_since, cohort_size, buyers, retention_pct, is_partial_cohort, is_partial_observation | gold.v_cohort_retention |
@@ -78,6 +78,15 @@ The views (steps 1 to 5) read live data, so they need no refresh of their own. P
 - Reason: brand and category become real dimensions in Power BI, defined once, instead of repeated text on each line.
 - Approved by the product owner (you), 2026-12-08. View file: `sql_serving/serving_products.sql`.
 
+## Contract change 4 (approved): clean model for Power BI
+
+- `v_order_lines` now carries `customer_id` (links purchases to customers) and no longer carries `category_group` or `brand_name`.
+  Those attributes come only from `v_products`, defined once.
+- `v_customers` now carries the RFM and churn columns at the latest snapshot. One customer table replaces
+  `v_customers`, `v_rfm_latest` and `v_churn_latest` in the model.
+- `v_rfm_latest` and `v_churn_latest` are removed from the Power BI model. They remain in the database, so nothing breaks.
+- Script: `sql_serving/serving_model_v4.sql`. Checks: 1,659,703 lines, 697,470 customers, distinct = rows, 0 lines without customer.
+
 ## Sign-off
 
 | Item | Decision | Signed off by | Date |
@@ -115,3 +124,4 @@ Limits of the test:
 - The Import file size was measured with a table visual; the line chart file was not saved separately.
 - The data is a fixed historical period, so freshness was not tested.
 | Contract change 2: v_products added | Approved | Product owner (you) | 2026-12-08 |
+| Contract change 4: clean model (v_customers with RFM and churn, v_order_lines with customer_id) | Approved | Product owner (you) | 2026-12-08 |

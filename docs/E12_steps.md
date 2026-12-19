@@ -12,12 +12,10 @@ Rule for the whole epic: every measure is checked against a SQL result, and the 
 | Table | Type | Grain (one row = one) | Rows (expected) |
 |---|---|---|---|
 | `v_orders` | Fact | an order | 1,402,758 |
-| `v_order_lines` | Fact | a product bought in an order | 1,659,703 |
+| `v_order_lines` | Fact | a product bought in an order, with its customer | 1,659,703 |
 | `v_dates` | Dimension | a day | 61 (days in the period) |
-| `v_customers` | Dimension | a customer | 697,470 |
+| `v_customers` | Dimension | a customer, with RFM and churn columns | 697,470 |
 | `v_products` | Dimension | a product in the catalogue | 206,876 |
-| `v_rfm_latest` | Attribute of a customer | a customer, at 1 Dec 2019 | 697,470 |
-| `v_churn_latest` | Attribute of a customer | a customer, at 1 Dec 2019 | 697,470 |
 | `v_segment_summary`, `v_cohort_retention`, `v_funnel`, `v_category_ranking`, `v_brand_ranking`, `v_cart_abandonment`, `v_data_quality` | Standalone summaries | see the serving contract | not related |
 | `agg_events_daily` | Standalone aggregate | a day, category group, event type | 2,460 |
 
@@ -30,13 +28,13 @@ Rule for the whole epic: every measure is checked against a SQL result, and the 
 **Do:**
 1. New report, **Get data, SQL Server**, `localhost,1434`, database `ecommerce_rfm_dwh`, mode **Import**.
 2. Login: Database tab, `test_powerbi`, the password set in SSMS.
-3. Tick all 14 serving views and `agg_events_daily` (15 tables in total).
+3. Tick these 12 serving views and `agg_events_daily` (13 tables in total): `v_orders`, `v_order_lines`, `v_customers`, `v_products`, `v_dates`, `v_segment_summary`, `v_cohort_retention`, `v_funnel`, `v_category_ranking`, `v_brand_ranking`, `v_cart_abandonment`, `v_data_quality`. Do not tick `v_rfm_latest` or `v_churn_latest` (retired from the model, contract change 4).
 4. **Load**.
 
 **Note (contract change 3):** `v_brand_ranking`, `v_funnel` and `v_cart_abandonment` now read stored tables, so they
 load in seconds. Their values are as of the last ETL run (`audit.run_full_etl`), not live.
 
-**Check:** the Model view shows 15 tables and no warnings.
+**Check:** the Model view shows 13 tables and no warnings.
 
 **Check (distinct customers):** a card with `Distinct customers = DISTINCTCOUNT ( v_customers[customer_id] )` must show
 697,470, and stay at 697,470 after each refresh. (It must match the row count, since `customer_id` is unique in the view.)
@@ -56,10 +54,9 @@ The reader has UNMASK on `customer_id` (see `security.md`, masking decision); wi
 | `v_dates` | `v_order_lines` | `full_date` to `order_date` | one to many |
 | `v_customers` | `v_orders` | `customer_id` | one to many |
 | `v_products` | `v_order_lines` | `product_id` | one to many |
-| `v_customers` | `v_rfm_latest` | `customer_id` | one to one |
-| `v_customers` | `v_churn_latest` | `customer_id` | one to one |
+| `v_customers` | `v_order_lines` | `customer_id` | one to many |
 
-**Check:** no relationship is bi-directional. The Model view shows no ambiguous-path warning. `v_order_lines` has no customer column, so it is not joined to `v_customers`; it reaches customers only through its date.
+**Check:** no relationship is bi-directional. The Model view shows no ambiguous-path warning. The model has five relationships: two facts to `v_dates`, two facts to `v_customers` or `v_products` as above, and the purchase lines reach customers and products directly.
 
 ---
 
@@ -142,8 +139,8 @@ WHERE order_date BETWEEN '2019-11-19' AND '2019-11-25';
 Cohort buyers = SUM ( v_cohort_retention[buyers] )
 Cohort size = SUM ( v_cohort_retention[cohort_size] )
 Retention % = DIVIDE ( [Cohort buyers], [Cohort size] )
-Customers at risk = CALCULATE ( COUNTROWS ( v_churn_latest ), v_churn_latest[is_at_risk] = 1 )
-Churned customers = CALCULATE ( COUNTROWS ( v_churn_latest ), v_churn_latest[churn_status] = "Churned" )
+Customers at risk = CALCULATE ( COUNTROWS ( v_customers ), v_customers[is_at_risk] = 1 )
+Churned customers = CALCULATE ( COUNTROWS ( v_customers ), v_customers[churn_status] = "Churned" )
 Average customer value = AVERAGE ( v_customers[revenue] )
 ```
 
@@ -162,12 +159,12 @@ Average customer value = AVERAGE ( v_customers[revenue] )
 **Measures:**
 
 ```dax
-Segment customers = COUNTROWS ( v_rfm_latest )
+Segment customers = COUNTROWS ( v_customers )
 Funnel view to purchase % = AVERAGE ( v_funnel[view_to_purchase_pct] )
 Cart abandonment % = SELECTEDVALUE ( v_cart_abandonment[abandonment_pct] )
 ```
 
-**Check:** a table of `v_rfm_latest[rfm_segment]` with `Segment customers` must total 697,470, and equal the sum of `customers` in `v_segment_summary`.
+**Check:** a table of `v_customers[rfm_segment]` with `Segment customers` must total 697,470, and equal the sum of `customers` in `v_segment_summary`.
 
 **Check after a refresh:** `Cart abandonment %` must equal 59.41 (the stored value). After any ETL run, confirm that the
 stored tables were refreshed: `SELECT refreshed_at FROM serving.cart_abandonment;` must show the time of the last run.
@@ -220,6 +217,8 @@ stored tables were refreshed: `SELECT refreshed_at FROM serving.cart_abandonment
 
 - The report uses the test login `test_powerbi`. Before the report is shared, create a dedicated reader login that can read only `serving` (E9).
 - The product dimension (`v_products`) was added by contract change 2, approved 2026-12-08 (see `serving_contract.md`).
+- Contract change 4 (approved): `v_customers` holds RFM and churn, `v_order_lines` holds `customer_id`, and
+  `v_rfm_latest` and `v_churn_latest` are removed from the model. Brand and category come only from `v_products`.
 - Contract change 3 (approved): the brand ranking, funnel and cart abandonment views are stored tables, refreshed by
   `audit.run_full_etl`. The report shows the values as of the last refresh. Before publishing, run the ETL, then refresh
   the report in Power BI (**Home, Refresh**), so the report and the stored tables are from the same run.
